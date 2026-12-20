@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bé ghép hình</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ghép hình">
+<meta name="theme-color" content="#cfeaff">
+<meta name="claude:search" content="Trò ghép hình kiểu jigsaw tiếng Việt cho trẻ em trên iPad, 36 mảnh (6x6) hoặc 16 mảnh, tất cả bày sẵn quanh bàn. Không có hình nền: bé kéo mảnh vào ô mình đoán, thả tay là mảnh tự hít vào ô, sai thì kéo đổi lại. Mở ra là trang chọn 10 hình như bóng đá, đua xe, đội cún cứu hộ, bạn robot, khủng long hoặc ảnh trong máy; hình đã ghép xong có dấu tick xanh, hình đang ghép dở được giữ lại. Có nút xem hình mẫu trong 5 giây và nút gợi ý.">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#cfeaff; color:#23324d; font-family:ui-rounded,system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; padding:3px; }
+  header button, header label, #count { height:44px; min-width:48px; border:3px solid transparent; border-radius:14px; background:#fff; padding:0 10px;
+    display:flex; align-items:center; justify-content:center; font:800 22px inherit; font-family:inherit; color:inherit; touch-action:manipulation; cursor:pointer; }
+  header .on { border-color:#2f7de1; background:#fff3b0; }
+  .gap { width:8px; }
+  #count { cursor:default; min-width:96px; font-size:20px; }
+  #stage { flex:1; position:relative; overflow:hidden; min-height:0; touch-action:none; background:#f6dfbd; }
+  #board { position:absolute; border-radius:6px; box-shadow:0 0 0 4px #7a5c3e, 0 8px 18px rgba(0,0,0,.2); }
+  .piece { position:absolute; left:0; top:0; transform-origin:0 0; pointer-events:none; filter:drop-shadow(1px 2px 2px rgba(0,0,0,.35)); }
+  .piece.drag { z-index:5; filter:drop-shadow(4px 10px 8px rgba(0,0,0,.4)); }
+  .piece.move { transition:transform .18s ease-out; }
+  .mark { position:absolute; pointer-events:none; border-radius:8px; display:none; }
+  .toast { position:absolute; left:50%; top:12px; transform:translateX(-50%); z-index:6; pointer-events:none; white-space:nowrap; background:#fff; border:3px solid #ff9f1c; border-radius:16px; padding:10px 18px; font-size:22px; font-weight:800; }
+  #preview { position:absolute; inset:0; z-index:8; background:#f6dfbd; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  #preview canvas { border-radius:10px; box-shadow:0 0 0 5px #7a5c3e, 0 10px 24px rgba(0,0,0,.25); }
+  #preview b { font-size:34px; background:#fff; border-radius:16px; padding:2px 24px; }
+  #hover { border:4px solid #fff; background:rgba(255,255,255,.25); }
+  #hint { border:5px solid #ff7b00; animation:blink .5s infinite alternate; z-index:2; }
+  @keyframes blink { to { opacity:.25 } }
+  .pop { position:fixed; inset:0; z-index:9; background:rgba(20,30,60,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .pop > div { background:#fff; border-radius:26px; padding:24px; text-align:center; font-size:26px; font-weight:800; max-width:460px; }
+  .pop .big { font-size:90px; line-height:1.2; }
+  .pop button { margin:14px 8px 0; min-height:58px; border:0; border-radius:16px; background:#ffd166; font:800 22px inherit; font-family:inherit; color:inherit; padding:0 24px; }
+  #menu { position:fixed; inset:0; z-index:7; background:#cfeaff; overflow-y:auto; touch-action:pan-y;
+    padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 14px); }
+  #menu .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px; margin-bottom:14px; }
+  #menu h1 { margin:0; font-size:34px; }
+  .sizes { display:flex; gap:8px; }
+  .sizes button { height:52px; min-width:84px; border:3px solid transparent; border-radius:14px; background:#fff; font:800 22px inherit; font-family:inherit; color:inherit; touch-action:manipulation; cursor:pointer; }
+  .sizes button.on { border-color:#2f7de1; background:#fff3b0; }
+  #tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:18px; max-width:1100px; margin:0 auto; }
+  .tile { position:relative; display:block; border:0; border-radius:20px; background:#fff; padding:8px; text-align:center; font:800 19px inherit; font-family:inherit; color:inherit;
+    box-shadow:0 5px 0 rgba(0,0,0,.12); touch-action:manipulation; cursor:pointer; }
+  .tile:active { transform:scale(.96); }
+  .tile.done { background:#e3f8e0; box-shadow:0 0 0 4px #2fb344, 0 5px 0 rgba(0,0,0,.12); }
+  .tile canvas, .tile .cam { display:block; width:100%; aspect-ratio:1; border-radius:12px; }
+  .tile .cam { display:flex; align-items:center; justify-content:center; font-size:72px; background:#eaf4ff; }
+  .tile span { display:block; padding-top:6px; }
+  .tile i { position:absolute; font-style:normal; pointer-events:none; }
+  .tick { top:-8px; right:-8px; width:48px; height:48px; border-radius:50%; background:#2fb344; color:#fff; font-size:30px; line-height:48px; border:4px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .prog { top:14px; left:14px; background:#ff9f1c; color:#fff; border-radius:12px; padding:2px 10px; font-size:17px; }
+  .fall { position:fixed; top:-60px; font-size:40px; z-index:10; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="back" aria-label="Về trang chọn hình">🏠</button>
+    <span class="gap"></span>
+    <button id="peek" aria-label="Xem hình mẫu 5 giây">👁️ Xem hình</button>
+    <button id="help" aria-label="Gợi ý">💡</button>
+    <button id="again" aria-label="Xếp lại">↻</button>
+    <button id="sound" aria-label="Âm thanh">🔊</button>
+    <div id="count"></div>
+  </header>
+  <main id="stage">
+    <canvas id="board"></canvas>
+    <div id="hover" class="mark"></div>
+    <div id="hint" class="mark"></div>
+  </main>
+</div>
+<div id="menu">
+  <div class="top">
+    <h1>🧩 Bé ghép hình</h1>
+    <div class="sizes"><button data-n="4">4×4</button><button data-n="6">6×6</button></div>
+  </div>
+  <div id="tiles"></div>
+  <p id="offline" style="text-align:center;font-weight:700;margin:18px 0 0"></p>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const stage = $('stage'), board = $('board'), bctx = board.getContext('2d');
+const BUMP = 0.16, M = 0.2;           // độ lồi của khớp và lề quanh mảnh
+const KEY = 'ghep-hinh-be';
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+const pic = document.createElement('canvas'); pic.width = pic.height = 1000;
+
+let state = { pic: 'soccer', n: 6, saves: {}, done: {} };   // done: hình nào đã ghép xong (theo cỡ)
+let N = 6, edges, grid, order, drag = null, done = false;
+const pieces = new Map();
+let cell = 0, B = 0, bx = 0, by = 0, box = 0, small = 0, home = new Map();   // small: cạnh mảnh khi nằm ngoài bàn
+let muted = false, photo = null, audio = null, hintTimer = 0, playing = false;
+
+/* ---------- âm thanh ---------- */
+function say(text) {
+  if (muted || !window.speechSynthesis) return;
+  const voices = speechSynthesis.getVoices();
+  const vi = voices.find(v => v.lang.toLowerCase().startsWith('vi'));
+  if (voices.length && !vi) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'vi-VN'; u.pitch = 1.15; if (vi) u.voice = vi;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function tone(freq, start = 0, dur = .14) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + start;
+    o.type = 'triangle'; o.frequency.value = freq;
+    g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+
+/* ---------- tranh vẽ sẵn ---------- */
+const PICS = [['soccer','Bóng đá'], ['pups','Đội cún cứu hộ'], ['robot','Bạn robot Bíp'], ['trucks','Công trường'], ['dino','Khủng long'],
+  ['ocean','Đại dương'], ['farm','Nông trại'], ['space','Vũ trụ'], ['jungle','Rừng xanh'], ['race','Đua xe']];
+function paint(name, c) {
+  const sky = (a, b, h = 1000) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, 1000, h); };
+  const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  const poly = (color, ...p) => { c.fillStyle = color; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
+  const put = list => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; for (const [e, x, y, s] of list) { c.font = s + 'px system-ui'; c.fillText(e, x, y); } };
+  const box = (color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  const oval = (color, x, y, rx, ry, a = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, 7); c.fill(); };
+  const line = (color, w, ...p) => { c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
+  const text = (t, x, y, s, color) => { c.fillStyle = color; c.font = '900 ' + s + 'px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y); };
+  const kid = (x, y, s, shirt, hair, num) => {     // bạn nhỏ tự vẽ, (x,y) là giữa ngực
+    line('#f2c29a', 26 * s, x - 55 * s, y - 10 * s, x - 105 * s, y - 70 * s); line('#f2c29a', 26 * s, x + 55 * s, y - 10 * s, x + 105 * s, y + 45 * s);
+    line('#f2c29a', 30 * s, x - 28 * s, y + 90 * s, x - 55 * s, y + 175 * s); line('#f2c29a', 30 * s, x + 28 * s, y + 90 * s, x + 60 * s, y + 165 * s);
+    oval('#222', x - 66 * s, y + 182 * s, 30 * s, 16 * s); oval('#222', x + 74 * s, y + 172 * s, 30 * s, 16 * s);
+    box('#23324d', x - 55 * s, y + 60 * s, 110 * s, 55 * s); oval(shirt, x, y + 15 * s, 68 * s, 80 * s);
+    dot(x, y - 108 * s, 56 * s, '#f7cfa8'); oval(hair, x, y - 148 * s, 56 * s, 28 * s);
+    dot(x - 20 * s, y - 108 * s, 7 * s, '#222'); dot(x + 20 * s, y - 108 * s, 7 * s, '#222');
+    line('#a0453a', 6 * s, x - 20 * s, y - 82 * s, x, y - 72 * s, x + 20 * s, y - 82 * s);
+    if (num) text(num, x, y + 20 * s, 62 * s, '#fff');
+  };
+  const pup = (x, y, s, fur, ear, scarf) => {       // cún tự vẽ, (x,y) là giữa đầu
+    oval(fur, x, y + 135 * s, 75 * s, 90 * s); oval(fur, x - 45 * s, y + 215 * s, 34 * s, 22 * s); oval(fur, x + 45 * s, y + 215 * s, 34 * s, 22 * s);
+    line(ear, 24 * s, x + 65 * s, y + 170 * s, x + 130 * s, y + 110 * s);
+    dot(x, y, 85 * s, fur); oval(ear, x - 80 * s, y - 25 * s, 34 * s, 68 * s, .45); oval(ear, x + 80 * s, y - 25 * s, 34 * s, 68 * s, -.45);
+    oval('#fff', x, y + 30 * s, 48 * s, 36 * s); dot(x - 30 * s, y - 15 * s, 13 * s, '#222'); dot(x + 30 * s, y - 15 * s, 13 * s, '#222');
+    oval('#222', x, y + 14 * s, 18 * s, 13 * s); oval('#e25b45', x, y + 52 * s, 16 * s, 18 * s);
+    poly(scarf, x - 68 * s, y + 68 * s, x + 68 * s, y + 68 * s, x, y + 138 * s);
+  };
+  if (name === 'soccer') {
+    sky('#69c4ff', '#d8f1ff', 240);
+    box('#5a6478', 0, 240, 1000, 200);
+    for (let i = 0; i < 260; i++) dot((i * 137) % 1000 + 6, 262 + (i % 5) * 38, 15, ['#ffd166','#e63946','#06d6a0','#4cc9f0','#fff','#ff9f1c'][(i * 7) % 6]);
+    for (let i = 0; i < 10; i++) box(i % 2 ? '#3fa34d' : '#4cbb5a', i * 100, 440, 100, 560);
+    line('#fff', 9, 20, 470, 980, 470, 980, 980, 20, 980, 20, 470); line('#fff', 9, 500, 470, 500, 980);
+    c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.arc(500, 730, 130, 0, 7); c.stroke();
+    for (let x = 640; x <= 960; x += 40) line('rgba(255,255,255,.7)', 3, x, 480, x, 650);
+    for (let y = 480; y <= 650; y += 34) line('rgba(255,255,255,.7)', 3, 640, y, 960, y);
+    line('#fff', 16, 640, 650, 640, 480, 960, 480, 960, 650);
+    kid(230, 700, 1.15, '#e63946', '#3b2417', '7'); kid(800, 640, .9, '#1d6fe0', '#111', '1'); kid(590, 830, .75, '#ff9f1c', '#8a4b1f', '10');
+    put([['⚽',410,850,170],['🏆',100,120,170],['☀️',890,100,140],['☁️',330,90,150],['☁️',660,140,120],['🎈',520,110,100],['🚩',60,420,90],
+      ['🚩',940,420,90],['🧢',450,520,90],['🥇',900,900,100],['👟',80,930,90],['🥅',700,930,80],['⭐',250,180,70],['📣',760,230,80]]);
+  } else if (name === 'pups') {
+    sky('#8ed6ff', '#f0fbff', 520); dot(120, 110, 70, '#ffd93b');
+    box('#2f9fd8', 0, 430, 1000, 150); for (let x = 0; x <= 1000; x += 70) dot(x, 436, 38, '#2f9fd8');
+    dot(160, 960, 470, '#8fd05a'); dot(820, 1000, 470, '#79bd46'); box('#e8d3a2', 0, 870, 1000, 130);
+    poly('#fff', 800, 520, 830, 150, 910, 150, 940, 520);
+    for (const y of [200, 300, 400]) box('#e63946', 815, y, 110, 45);
+    box('#23324d', 835, 105, 70, 45); poly('#e63946', 820, 110, 870, 50, 920, 110);
+    box('#8a5a32', 70, 420, 45, 250); dot(95, 370, 120, '#3f9b46'); dot(20, 420, 80, '#4cb050'); dot(185, 420, 80, '#4cb050');
+    box('#ffb703', 560, 560, 250, 130); box('#ffb703', 500, 600, 70, 90); box('#bfe9ff', 515, 612, 45, 35);
+    box('#2a9d8f', 560, 630, 250, 25); box('#fff', 665, 572, 26, 56); box('#fff', 650, 587, 56, 26); box('#e63946', 640, 535, 80, 26);
+    for (const x of [570, 760]) { dot(x, 695, 45, '#222'); dot(x, 695, 18, '#ccc'); }
+    pup(250, 660, 1, '#c98a4b', '#7a4a22', '#e63946'); pup(510, 760, .85, '#f2efe6', '#3a3a3a', '#2a9d8f'); pup(790, 750, .9, '#9b9fa8', '#5c606b', '#1d6fe0');
+    put([['🐱',110,350,110],['⛵',380,410,150],['🐟',640,480,80],['☁️',330,110,150],['☁️',630,170,130],['🚁',480,240,170],['🦅',720,70,70],
+      ['🦴',370,940,90],['⚽',650,940,90],['🌾',930,860,80],['🪨',60,780,80],['🦅',250,230,80],['🐚',930,960,70],['🦀',120,940,80]]);
+  } else if (name === 'robot') {
+    sky('#3d348b', '#ffb385');
+    for (let i = 0; i < 45; i++) dot((i * 331) % 1000, (i * 97) % 330, 3 + i % 3, '#fff6c2');
+    for (const [x, w, h, col] of [[0,170,420,'#264653'],[170,140,300,'#e76f51'],[310,190,500,'#457b9d'],[640,160,360,'#6d597a'],[800,200,470,'#2a9d8f']]) {
+      box(col, x, 820 - h, w, h);
+      for (let yy = 850 - h; yy < 770; yy += 70) for (let xx = x + 22; xx < x + w - 40; xx += 58) box((xx + yy) % 3 ? '#ffe08a' : '#cfe8ff', xx, yy, 32, 40);
+    }
+    box('#b08968', 0, 800, 1000, 200); for (let x = 0; x < 1000; x += 125) line('#8c6a4f', 6, x, 800, x - 50, 1000);
+    line('#adb5bd', 40, 560, 850, 540, 960); line('#adb5bd', 40, 700, 850, 720, 960);
+    oval('#495057', 535, 972, 55, 24); oval('#495057', 725, 972, 55, 24);
+    box('#8ac926', 470, 620, 60, 190); box('#f77f00', 510, 600, 240, 260);
+    line('#adb5bd', 34, 515, 650, 420, 560); line('#adb5bd', 34, 745, 660, 850, 740);
+    dot(415, 552, 34, '#ffca3a'); dot(855, 745, 34, '#ffca3a');
+    box('#ff9f1c', 525, 380, 210, 190); box('#1d1d2c', 548, 412, 165, 105);
+    dot(590, 455, 22, '#7ef9ff'); dot(670, 455, 22, '#7ef9ff'); line('#7ef9ff', 9, 590, 492, 630, 505, 670, 492);
+    line('#adb5bd', 12, 630, 380, 630, 310); dot(630, 300, 26, '#e63946');
+    box('#fff3b0', 565, 650, 130, 90); dot(595, 695, 18, '#e63946'); dot(635, 695, 18, '#06d6a0'); dot(672, 695, 14, '#118ab2');
+    kid(200, 730, 1.05, '#ffd60a', '#1b1b1b');
+    put([['🚀',160,170,170],['🌙',880,120,130],['🎈',370,230,120],['💡',420,470,90],['⚙️',900,620,110],['⚙️',820,900,80],['🎁',390,900,130],
+      ['🔦',930,900,80],['🐈',60,560,100],['🚲',870,830,130],['✨',760,230,90],['🏀',60,930,90],['⭐',500,90,70]]);
+  } else if (name === 'trucks') {
+    sky('#9ad9ff', '#eef9ff'); dot(880, 120, 75, '#ffd93b');
+    box('#d8a15f', 0, 620, 1000, 380); dot(130, 700, 170, '#c4863f');
+    for (let i = 0; i < 90; i++) dot((i * 173) % 1000, 650 + (i * 89) % 340, 6 + i % 5, '#a86f34');
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 4; i++) box(r % 2 ? '#c1440e' : '#e0582b', 690 + i * 78 + (r % 2) * 20, 580 - r * 42, 70, 36);
+    line('#f4b400', 30, 420, 650, 420, 110); line('#f4b400', 24, 250, 140, 870, 140); line('#555', 7, 760, 140, 760, 300);
+    for (let y = 150; y < 600; y += 70) line('#c78f00', 8, 405, y, 435, y + 60);
+    box('#777', 715, 300, 90, 60);
+    box('#333', 90, 830, 340, 90); for (const x of [130, 210, 290, 390]) dot(x, 878, 36, '#888');
+    box('#ffc300', 130, 720, 250, 120); box('#ffc300', 140, 620, 130, 110); box('#bfe9ff', 160, 640, 90, 70);
+    line('#e0a800', 46, 340, 740, 480, 600, 580, 760); poly('#555', 540, 740, 660, 760, 620, 840, 530, 820);
+    put([['🚚',760,760,230],['🚜',500,930,130],['👷',620,560,140],['👷‍♀️',60,590,120],['🚧',700,930,120],['🚧',940,900,100],['🏗️',120,260,200],
+      ['☁️',560,70,120],['☁️',300,330,140],['🦅',640,240,80],['🔨',930,720,90],['🔧',450,800,80],['🛻',880,460,100],['🦺',280,560,80]]);
+  } else if (name === 'jungle') {
+    sky('#a8e6ff', '#d9f8c4');
+    dot(120, 640, 330, '#2d6a4f'); dot(880, 620, 340, '#1b5e3f'); box('#95d5b2', 0, 640, 1000, 360);
+    box('#48bfe3', 420, 300, 150, 420); for (let i = 0; i < 5; i++) line('#d8f6ff', 10, 440 + i * 28, 320 + i * 40, 440 + i * 28, 450 + i * 45);
+    oval('#48bfe3', 495, 800, 300, 120); oval('#90e0ef', 495, 720, 130, 36);
+    poly('#6c757d', 330, 720, 420, 280, 430, 720); poly('#6c757d', 560, 720, 570, 280, 680, 720);
+    for (const [x, y] of [[40,80],[960,90],[200,20],[790,30]]) { dot(x, y, 150, '#40916c'); dot(x + 60, y + 60, 90, '#52b788'); }
+    line('#6a994e', 14, 300, 0, 330, 180, 290, 300); line('#6a994e', 14, 720, 0, 690, 150, 740, 250);
+    put([['🐘',190,760,280],['🦒',850,640,300],['🐒',300,320,160],['🦜',720,270,140],['🐯',720,880,170],['🦛',480,790,170],['🐍',130,500,130],
+      ['🐊',400,940,130],['🍌',60,920,100],['🪨',930,930,100],['🦅',560,150,100],['🐸',600,930,80],['🌴',650,500,170],['🦧',100,300,130],['☀️',500,60,110]]);
+  } else if (name === 'race') {
+    sky('#5ab8ff', '#d6efff', 340); dot(110, 90, 65, '#ffd93b');
+    box('#3d4a5c', 0, 170, 1000, 170); box('#e63946', 0, 160, 1000, 16);
+    for (let i = 0; i < 300; i++) dot((i * 131) % 1000 + 6, 195 + (i % 5) * 30, 12, ['#1d6fe0','#ffd166','#fff','#ff9f1c','#06d6a0','#e63946'][(i * 7) % 6]);
+    box('#4cb050', 0, 340, 1000, 660);
+    oval('#555b66', 500, 655, 485, 320);
+    c.setLineDash([40, 40]); c.lineWidth = 18;
+    for (const [color, off] of [['#e63946', 0], ['#fff', 40]]) { c.strokeStyle = color; c.lineDashOffset = off; c.beginPath(); c.ellipse(500, 655, 478, 313, 0, 0, 7); c.stroke(); }
+    c.strokeStyle = '#fff'; c.lineWidth = 7; c.lineDashOffset = 0; c.setLineDash([36, 30]); c.beginPath(); c.ellipse(500, 655, 395, 240, 0, 0, 7); c.stroke();
+    c.setLineDash([]);
+    oval('#5cc062', 500, 655, 305, 160);
+    for (let r = 0; r < 9; r++) for (let k = 0; k < 2; k++) box((r + k) % 2 ? '#111' : '#fff', 470 + k * 30, 815 + r * 18, 30, 18);
+    put([['🏎️',290,900,180],['🏎️',700,420,150],['🏎️',110,620,140],['🏍️',890,690,130],['🏆',500,640,190],['👨‍🔧',330,640,110],['🔧',660,700,80],
+      ['🏁',560,780,90],['🚁',820,80,140],['☁️',350,80,130],['☁️',580,110,100],['📣',940,250,80],['⛽',50,950,80],['🚦',950,950,90]]);
+  } else if (name === 'ocean') {
+    sky('#8fd8ff', '#e8f8ff', 300);
+    dot(860, 110, 70, '#ffd93b');
+    const g = c.createLinearGradient(0, 290, 0, 1000); g.addColorStop(0, '#2ec4e6'); g.addColorStop(1, '#0b3f8a'); c.fillStyle = g; c.fillRect(0, 290, 1000, 710);
+    for (let x = 0; x <= 1000; x += 80) dot(x, 300, 46, '#2ec4e6');
+    poly('#f4d58d', 0, 900, 250, 860, 520, 920, 780, 850, 1000, 900, 1000, 1000, 0, 1000);
+    for (const [x, y, r] of [[90,470,18],[130,420,11],[610,520,15],[650,465,9],[930,620,20],[420,780,12],[455,730,8]]) dot(x, y, r, 'rgba(255,255,255,.55)');
+    put([['⛵',300,220,200],['☁️',560,100,130],['☁️',110,110,100],['🦅',720,200,70],['🐳',270,460,230],['🐠',720,420,150],['🐟',520,610,120],
+      ['🐙',830,720,190],['🐢',190,690,170],['🐡',480,400,100],['🦈',690,590,130],['🦀',330,890,120],['⭐',590,920,90],['🐚',110,920,90],
+      ['🌿',40,810,150],['🌿',690,830,130],['🌿',960,840,150],['🦑',380,710,100],['🐬',890,320,120]]);
+  } else if (name === 'farm') {
+    sky('#7ecbff', '#dff3ff');
+    dot(130, 130, 80, '#ffd93b');
+    for (const [i, color] of ['#ef3b3b','#ff9500','#ffd000','#2fb344','#2f7de1','#9b4fd1'].entries()) { c.strokeStyle = color; c.lineWidth = 24; c.beginPath(); c.arc(520, 560, 450 - i * 24, Math.PI, 2 * Math.PI); c.stroke(); }
+    dot(220, 1050, 560, '#8fd05a'); dot(850, 1080, 560, '#6fbb44');
+    c.fillStyle = '#d9412f'; c.fillRect(610, 380, 270, 230);
+    poly('#8c2b20', 585, 390, 745, 250, 905, 390);
+    c.fillStyle = '#fff'; c.fillRect(700, 480, 90, 130); c.fillRect(640, 420, 55, 45); c.fillRect(795, 420, 55, 45);
+    poly('#e2b96f', 715, 610, 775, 610, 620, 1000, 430, 1000);
+    c.fillStyle = '#4aa8e0'; c.beginPath(); c.ellipse(820, 880, 165, 85, 0, 0, 7); c.fill();
+    put([['☁️',360,110,150],['☁️',850,130,120],['🌳',130,520,260],['🌳',960,520,160],['🐄',260,710,190],['🐖',480,640,130],['🐓',90,850,120],
+      ['🐎',420,840,190],['🐑',590,740,130],['🦆',800,865,100],['🌻',220,940,100],['🌻',320,930,80],['🚜',900,700,160],['🐕',680,950,100],
+      ['🦅',420,420,80],['🐝',250,330,60],['🌾',60,690,70],['🍎',120,470,50],['🍎',180,540,50]]);
+  } else if (name === 'space') {
+    sky('#0b0b2e', '#3b1d6e');
+    for (let i = 0; i < 170; i++) dot((i * 373) % 1000, (i * 211 + i * i * 7) % 1000, 1.5 + i % 4, i % 5 ? '#fff' : '#ffe08a');
+    dot(190, 200, 120, '#ff9f43'); dot(155, 170, 35, '#e07b1f'); dot(230, 250, 22, '#e07b1f');
+    dot(790, 300, 100, '#4dd4c6'); c.strokeStyle = '#ffd166'; c.lineWidth = 22; c.beginPath(); c.ellipse(790, 300, 175, 45, -.35, 0, 7); c.stroke();
+    dot(880, 780, 80, '#e63946'); dot(860, 760, 24, '#b02a35');
+    dot(250, 1180, 420, '#9aa0b5'); for (const [x, y, r] of [[120,850,40],[300,900,55],[440,960,30],[220,970,25]]) dot(x, y, r, '#7d8399');
+    put([['🚀',480,400,260],['🛸',760,560,170],['🌍',520,760,210],['🌙',450,120,120],['👨‍🚀',230,650,190],['👽',640,900,110],['🛰️',120,450,140],
+      ['☄️',690,110,110],['🌟',930,80,80],['🤖',350,840,100],['⭐',620,240,60],['✨',940,500,90],['🪐',60,720,80]]);
+  } else {
+    sky('#ffb56b', '#ffe9b0');
+    poly('#8a5a44', 470, 640, 700, 180, 790, 180, 1000, 640);
+    poly('#ff5a1f', 700, 180, 790, 180, 815, 250, 770, 225, 745, 300, 720, 225, 675, 250);
+    for (const [x, y, r] of [[750,120,55],[800,80,45],[700,70,35]]) dot(x, y, r, '#b9b2b8');
+    dot(150, 150, 75, '#ffdf3b');
+    c.fillStyle = '#7cbf4a'; c.fillRect(0, 620, 1000, 380);
+    dot(150, 720, 190, '#8fd05a');
+    c.fillStyle = '#4aa8e0'; c.beginPath(); c.ellipse(700, 880, 230, 85, -.08, 0, 7); c.fill();
+    put([['🦕',260,500,330],['🦖',620,640,300],['🌴',60,520,260],['🌴',930,620,240],['🦅',420,150,130],['🐊',720,880,150],['🥚',130,880,100],
+      ['🥚',215,910,80],['🐣',320,900,110],['🌿',480,930,120],['🌿',930,930,130],['🐢',400,760,120],['🪨',90,760,80],['🌿',520,800,60],
+      ['🦎',880,760,90],['☁️',330,270,130],['🍄',40,950,80]]);
+  }
+}
+function loadPicture() {
+  if (state.pic === 'photo' && photo) pic.getContext('2d').drawImage(photo, 0, 0);
+  else paint(state.pic, pic.getContext('2d'));
+}
+
+/* ---------- hình dạng mảnh ghép ---------- */
+function rng(seed) {
+  return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function makeEdges(seed) {
+  const r = rng(seed), grid = () => Array.from({ length: N }, () => Array.from({ length: N }, () => r() < .5 ? 1 : -1));
+  return { h: grid(), v: grid() };
+}
+function side(ctx, x0, y0, x1, y1, sign) {
+  if (!sign) { ctx.lineTo(x1, y1); return; }
+  const dx = x1 - x0, dy = y1 - y0;
+  const P = (u, n) => [x0 + dx * u + dy * n * sign, y0 + dy * u - dx * n * sign];
+  ctx.lineTo(...P(.36, 0));
+  ctx.bezierCurveTo(...P(.46, 0), ...P(.28, BUMP), ...P(.5, BUMP));
+  ctx.bezierCurveTo(...P(.72, BUMP), ...P(.54, 0), ...P(.64, 0));
+  ctx.lineTo(x1, y1);
+}
+function outline(ctx, id, x, y, s) {
+  const r = Math.floor(id / N), c = id % N;
+  ctx.beginPath(); ctx.moveTo(x, y);
+  side(ctx, x, y, x + s, y, r ? -edges.h[r - 1][c] : 0);
+  side(ctx, x + s, y, x + s, y + s, c < N - 1 ? edges.v[r][c] : 0);
+  side(ctx, x + s, y + s, x, y + s, r < N - 1 ? edges.h[r][c] : 0);
+  side(ctx, x, y + s, x, y, c ? -edges.v[r][c - 1] : 0);
+  ctx.closePath();
+}
+function drawPiece(ctx, id, x, y, stroke) {
+  const r = Math.floor(id / N), c = id % N;
+  ctx.save(); outline(ctx, id, x, y, cell); ctx.clip();
+  ctx.drawImage(pic, x - c * cell, y - r * cell, B, B);
+  ctx.restore();
+  outline(ctx, id, x, y, cell); ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+/* ---------- bàn chơi ---------- */
+function drawBoard() {
+  bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  bctx.fillStyle = '#fffaf0'; bctx.fillRect(0, 0, B, B);
+  bctx.strokeStyle = 'rgba(90,70,50,.3)'; bctx.lineWidth = 1.5; bctx.beginPath();
+  for (let i = 1; i < N; i++) { bctx.moveTo(i * cell, 0); bctx.lineTo(i * cell, B); bctx.moveTo(0, i * cell); bctx.lineTo(B, i * cell); }
+  bctx.stroke();
+}
+function mark(el, i) {
+  if (i == null) { el.style.display = 'none'; return; }
+  Object.assign(el.style, { display: 'block', width: cell + 'px', height: cell + 'px', left: bx + (i % N) * cell + 'px', top: by + Math.floor(i / N) * cell + 'px' });
+}
+function showHint(i) { mark($('hint'), i); clearTimeout(hintTimer); hintTimer = setTimeout(() => mark($('hint'), null), 2500); }
+const blink = id => pieces.get(id).el.animate([{ opacity: 1 }, { opacity: .2 }, { opacity: 1 }], { duration: 600, iterations: 4 });
+const cellPos = i => [bx + (i % N) * cell - cell * M, by + Math.floor(i / N) * cell - cell * M];
+function moveTo(id, x, y, s) {
+  const p = pieces.get(id);
+  p.x = x; p.y = y; p.el.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+}
+function settle(id) {                       // đưa mảnh về đúng nơi: ô trên bàn, hoặc chỗ riêng của nó ở ngoài
+  const c = grid.indexOf(id);
+  if (c >= 0) moveTo(id, ...cellPos(c), 1);
+  else { const [x, y] = home.get(id); moveTo(id, x - M * small, y - M * small, small / cell); }
+}
+function ext(id) {                          // mỗi cạnh của mảnh lồi ra bao nhiêu (tính theo cạnh mảnh)
+  const r = Math.floor(id / N), c = id % N, out = sign => sign > 0 ? BUMP : 0;
+  return { t: out(r ? -edges.h[r - 1][c] : 0), r: out(c < N - 1 ? edges.v[r][c] : 0), b: out(r < N - 1 ? edges.h[r][c] : 0), l: out(c ? -edges.v[r][c - 1] : 0) };
+}
+// Xếp mọi mảnh cạnh s vào các vùng trống: mảnh cao trước, hàng nào còn chỗ thì nhét thêm mảnh vừa.
+// Trả về null nếu không đủ chỗ.
+function pack(s, areas) {
+  const g = 6, spots = new Map(), tall = id => { const e = ext(id); return e.t + e.b; };
+  let left = order.slice().sort((a, b) => tall(b) - tall(a));
+  for (const a of areas) {
+    const lines = [];
+    let y = a.y;
+    while (left.length) {
+      const items = [];
+      let w = 0, h = 0;
+      for (const id of left) {
+        const e = ext(id), pw = (1 + e.l + e.r) * s, ph = (1 + e.t + e.b) * s, next = w + pw + (items.length ? g : 0);
+        if (next > a.w || y + ph > a.y + a.h) continue;
+        w = next; h = Math.max(h, ph); items.push({ id, e, pw, ph });
+      }
+      if (!items.length) break;
+      lines.push({ items, w, h, y }); y += h + g;
+      const used = new Set(items.map(it => it.id));
+      left = left.filter(id => !used.has(id));
+    }
+    const down = (a.y + a.h - (y - g)) / (lines.length + 1);
+    lines.forEach((line, n) => {
+      const across = (a.w - line.w) / (line.items.length + 1);
+      let x = a.x + across;
+      for (const it of line.items) {
+        spots.set(it.id, [x + it.e.l * s, line.y + down * (n + 1) + (line.h - it.ph) / 2 + it.e.t * s]);
+        x += it.pw + g + across;
+      }
+    });
+  }
+  return left.length ? null : spots;
+}
+function makePiece(id) {
+  const el = document.createElement('canvas');
+  el.className = 'piece'; el.dataset.id = id;
+  el.width = el.height = Math.ceil(box * DPR);
+  el.style.width = el.style.height = box + 'px';
+  const ctx = el.getContext('2d'); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawPiece(ctx, id, cell * M, cell * M, '#fff');
+  stage.appendChild(el);
+  pieces.set(id, { el, ctx, x: 0, y: 0 });
+}
+function counter() { $('count').textContent = '🧩 ' + grid.filter(x => x !== null).length + '/' + N * N; }
+
+/* ---------- kéo thả ---------- */
+const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function cellAt(x, y) {
+  const m = cell * .4;
+  if (x < bx - m || x > bx + B + m || y < by - m || y > by + B + m) return null;
+  const c = Math.max(0, Math.min(N - 1, Math.floor((x - bx) / cell))), r = Math.max(0, Math.min(N - 1, Math.floor((y - by) / cell)));
+  return r * N + c;
+}
+function contains(id, x, y) {
+  const p = pieces.get(id);
+  outline(p.ctx, id, cell * M, cell * M, cell);
+  return p.ctx.isPointInPath((x - p.x) * DPR, (y - p.y) * DPR);
+}
+function hit(x, y) {
+  const onBoard = x >= bx && x <= bx + B && y >= by && y <= by + B;
+  if (x >= bx - cell * M && x <= bx + B + cell * M && y >= by - cell * M && y <= by + B + cell * M) {
+    const c = Math.floor((x - bx) / cell), r = Math.floor((y - by) / cell);
+    // ô dưới ngón tay trước, rồi 4 ô bên cạnh (phần lồi của mảnh lấn sang)
+    for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const cc = c + dc, rr = r + dr;
+      if (cc < 0 || cc >= N || rr < 0 || rr >= N) continue;
+      const id = grid[rr * N + cc];
+      if (id !== null && contains(id, x, y)) return id;
+    }
+  }
+  for (const id of order) {                 // mảnh ở ngoài bàn
+    if (grid.includes(id)) continue;
+    const [hx, hy] = home.get(id), e = ext(id);
+    if (x >= hx - e.l * small - 4 && x <= hx + (1 + e.r) * small + 4 && y >= hy - e.t * small - 4 && y <= hy + (1 + e.b) * small + 4) return id;
+  }
+  return onBoard ? grid[cellAt(x, y)] : null;
+}
+function follow(e) {
+  const [x, y] = local(e);
+  if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 8) return;   // chạm nhẹ không làm mảnh nhảy chỗ
+  drag.moved = true;
+  const lift = e.pointerType === 'touch' ? cell * .6 : 0;              // nhấc mảnh lên trên ngón tay cho bé dễ nhìn
+  drag.cx = Math.max(0, Math.min(stage.clientWidth, x));
+  drag.cy = Math.max(0, Math.min(stage.clientHeight, y - lift));
+  moveTo(drag.id, drag.cx - box / 2, drag.cy - box / 2, 1);
+  mark($('hover'), cellAt(drag.cx, drag.cy));
+}
+function dropDrag() {                       // đang cầm mảnh thì trả mảnh về chỗ cũ
+  if (!drag) return;
+  pieces.get(drag.id).el.classList.remove('drag'); settle(drag.id); drag = null; mark($('hover'), null);
+}
+stage.onpointerdown = e => {
+  if (drag || done || preview) return;
+  const [x, y] = local(e), id = hit(x, y);
+  if (id === null || id === undefined) return;
+  drag = { id, pointer: e.pointerId, x, y, moved: false };
+  try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+  const el = pieces.get(id).el;
+  el.classList.remove('move'); el.classList.add('drag'); stage.appendChild(el); tone(440, 0, .07);
+};
+stage.onpointermove = e => { if (drag && e.pointerId === drag.pointer) follow(e); };
+function release(e, cancelled) {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  const { id, moved, cx, cy } = drag, el = pieces.get(id).el;
+  drag = null; el.classList.remove('drag'); el.classList.add('move'); mark($('hover'), null);
+  const from = grid.indexOf(id);
+  const target = moved && !cancelled ? cellAt(cx, cy) : null;
+  let changed = false;
+  if (target !== null) {                          // thả vào ô nào cũng được; ô đã có mảnh thì hai mảnh đổi chỗ
+    const other = grid[target];
+    if (other !== id) {
+      if (from >= 0) grid[from] = other;
+      grid[target] = id; changed = true;
+      if (other !== null) settle(other);
+      tone(660); tone(880, .08);
+    }
+  } else if (moved && !cancelled && from >= 0) { grid[from] = null; changed = true; }   // kéo ra ngoài bàn
+  settle(id); counter();
+  if (changed) { mark($('hint'), null); save(); check(); }
+}
+stage.onpointerup = e => release(e, false);
+stage.onpointercancel = e => release(e, true);
+function check() {
+  stage.querySelectorAll('.toast').forEach(t => t.remove());
+  if (grid.includes(null)) return;
+  const wrong = grid.filter((id, i) => id !== i).length;
+  if (!wrong) { done = true; win(); return; }
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = 'Còn ' + wrong + ' mảnh chưa đúng chỗ';
+  stage.appendChild(t); setTimeout(() => t.remove(), 3500);
+  say('Còn ' + wrong + ' mảnh chưa đúng chỗ. Bé đổi lại nhé.');
+}
+
+/* ---------- xem hình mẫu 5 giây ---------- */
+let preview = null, previewTimer = 0;
+function endPreview() {
+  clearInterval(previewTimer);
+  if (preview) preview.remove();
+  preview = null;
+}
+function showPreview() {
+  if (preview || document.querySelector('.pop')) return;
+  dropDrag();
+  const size = Math.floor(Math.min(stage.clientWidth - 30, stage.clientHeight - 90));
+  const view = document.createElement('canvas'), left = document.createElement('b');
+  view.width = view.height = Math.round(size * DPR);
+  view.style.width = view.style.height = size + 'px';
+  view.getContext('2d').drawImage(pic, 0, 0, view.width, view.height);
+  preview = document.createElement('div');
+  preview.id = 'preview';
+  preview.append(view, left);
+  stage.appendChild(preview);
+  let seconds = 5;
+  left.textContent = seconds;
+  previewTimer = setInterval(() => { if (--seconds > 0) left.textContent = seconds; else endPreview(); }, 1000);
+  say('Bé nhìn kỹ nhé');
+}
+$('peek').onclick = showPreview;
+
+/* dựng lại bố cục: chọn cỡ bàn sao cho mảnh ngoài bàn to nhất mà vẫn bày đủ, không chồng nhau */
+function layout() {
+  const W = stage.clientWidth, H = stage.clientHeight, pad = 8;
+  let best = null;
+  for (let size = Math.floor(Math.min(W, H) - 2 * pad); size >= N * 24; size -= 4) {
+    const c = size / N, right = W - size - 3 * pad, under = H - size - 3 * pad;
+    for (const areas of [
+      [{ x: size + 2 * pad, y: pad, w: right, h: H - 2 * pad }, { x: pad, y: size + 2 * pad, w: size, h: under }],
+      [{ x: size + 2 * pad, y: pad, w: right, h: size }, { x: pad, y: size + 2 * pad, w: W - 2 * pad, h: under }]]) {
+      let lo = 16, hi = c;
+      for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; if (pack(mid, areas)) lo = mid; else hi = mid; }
+      const spots = pack(lo, areas);
+      if (spots && (!best || lo + c * .1 > best.score)) best = { score: lo + c * .1, size, lo, spots };
+    }
+  }
+  if (!best) return;                        // màn hình quá nhỏ, chờ đổi cỡ
+  B = best.size; small = best.lo; home = best.spots;
+  cell = B / N; box = cell * (1 + 2 * M); bx = by = pad;
+  Object.assign(board.style, { left: bx + 'px', top: by + 'px', width: B + 'px', height: B + 'px' });
+  board.width = board.height = Math.round(B * DPR);
+  endPreview();                             // đổi hình hay xoay máy thì đóng hình mẫu
+  pieces.forEach(p => p.el.remove()); pieces.clear(); drag = null;
+  mark($('hover'), null); mark($('hint'), null);
+  drawBoard();
+  for (const id of order) { makePiece(id); settle(id); }
+}
+
+/* ---------- ván chơi ---------- */
+const slot = () => state.pic + '-' + N;
+const keep = o => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('photo')));   // ảnh trong máy không lưu lâu dài
+const stored = () => ({ n: state.n, saves: keep(state.saves), done: keep(state.done) });
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(stored())); } catch (e) {} }
+function save() {
+  if (done) delete state.saves[slot()];       // ghép xong thì lần sau chơi lại từ đầu
+  else state.saves[slot()] = { seed: state.seed, at: grid.flatMap((id, i) => id === null ? [] : [[id, i]]) };
+  persist();
+}
+function newGame(fresh) {
+  document.querySelectorAll('.pop, .fall, .toast').forEach(x => x.remove());
+  if (![4, 6].includes(state.n)) state.n = 6;
+  N = state.n;
+  const old = !fresh && state.saves[slot()];
+  state.seed = old ? old.seed : 1 + Math.floor(Math.random() * 1e9);
+  edges = makeEdges(state.seed);
+  grid = new Array(N * N).fill(null);
+  if (old && old.at) for (const [id, i] of old.at) grid[i] = id;
+  if (grid.every((id, i) => id === i)) grid.fill(null);      // ván đã xong thì xếp lại
+  order = Array.from({ length: N * N }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  done = false;
+  loadPicture(); layout(); counter(); save();
+}
+
+/* ---------- trang chọn hình ---------- */
+const thumbs = new Map();
+function thumb(id) {
+  if (id === 'photo') return photo;
+  if (!thumbs.has(id)) {
+    const t = document.createElement('canvas'); t.width = t.height = 240;
+    const c = t.getContext('2d'); c.scale(.24, .24); paint(id, c); thumbs.set(id, t);
+  }
+  return thumbs.get(id);
+}
+function renderMenu() {
+  document.querySelectorAll('#menu [data-n]').forEach(b => b.classList.toggle('on', +b.dataset.n === state.n));
+  const list = $('tiles'); list.innerHTML = '';
+  const tile = (id, name) => {
+    const k = id + '-' + state.n, got = state.saves[k], placed = got && got.at ? got.at.length : 0;
+    const b = document.createElement('button'), t = document.createElement('canvas'), label = document.createElement('span');
+    t.width = t.height = 240; t.getContext('2d').drawImage(thumb(id), 0, 0, 240, 240);
+    label.textContent = name;
+    b.className = 'tile' + (state.done[k] ? ' done' : '');
+    b.append(t, label);
+    if (placed) b.insertAdjacentHTML('beforeend', '<i class="prog">' + placed + '/' + state.n * state.n + '</i>');
+    if (state.done[k]) b.insertAdjacentHTML('beforeend', '<i class="tick">✓</i>');
+    b.onclick = () => { tone(520); say(name); play(id, !placed); };
+    list.appendChild(b);
+  };
+  for (const [id, name] of PICS) tile(id, name);
+  if (photo) tile('photo', 'Ảnh của bé');
+  const add = document.createElement('label');
+  add.className = 'tile';
+  add.innerHTML = '<div class="cam">📷</div><span>' + (photo ? 'Đổi ảnh khác' : 'Ảnh trong máy') + '</span><input type="file" accept="image/*" hidden>';
+  add.querySelector('input').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const side = Math.min(img.width, img.height), c = document.createElement('canvas');
+      c.width = c.height = 1000;
+      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 1000, 1000);
+      photo = c;
+      for (const o of [state.saves, state.done]) for (const k of Object.keys(o)) if (k.startsWith('photo')) delete o[k];
+      play('photo', true);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); say('Ảnh này không mở được'); };
+    img.src = url;
+  };
+  list.appendChild(add);
+}
+function showMenu() {
+  dropDrag(); endPreview(); mark($('hint'), null);
+  playing = false;
+  document.querySelectorAll('.pop, .fall, .toast').forEach(x => x.remove());
+  renderMenu();
+  $('menu').style.display = '';
+  $('menu').scrollTop = 0;
+}
+function play(id, fresh) {
+  state.pic = id; playing = true;
+  $('menu').style.display = 'none';
+  newGame(fresh);
+}
+document.querySelectorAll('#menu [data-n]').forEach(b => b.onclick = () => { state.n = +b.dataset.n; persist(); tone(520); renderMenu(); });
+$('back').onclick = showMenu;
+
+function popup(html) {
+  const p = document.createElement('div');
+  p.className = 'pop'; p.innerHTML = '<div>' + html + '</div>';
+  document.body.appendChild(p); return p;
+}
+function win() {
+  [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .12, .3));
+  say('Hoan hô! Bé ghép xong cả bức tranh rồi!');
+  for (let i = 0; i < 40; i++) {
+    const s = document.createElement('div');
+    s.className = 'fall'; s.textContent = ['🎉','⭐','🎈','🌟'][i % 4]; s.style.left = Math.random() * 95 + 'vw';
+    document.body.appendChild(s);
+    s.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(110vh) rotate(360deg)' }], { duration: 2500 + Math.random() * 2000, delay: Math.random() * 800 }).onfinish = () => s.remove();
+  }
+  state.done[slot()] = true; save();
+  const finished = grid;
+  setTimeout(() => {
+    if (finished !== grid || !playing) return;
+    const p = popup('<div class="big">🏆</div>Bé ghép xong rồi!<br><button data-a="see">Ngắm tranh</button><button data-a="home">🏠 Chọn hình khác</button>');
+    p.onclick = e => {
+      const a = e.target.dataset.a; if (!a) return;
+      p.remove();
+      if (a === 'home') showMenu();
+    };
+  }, 1800);
+}
+
+$('help').onclick = () => {
+  if (done) return;
+  const id = order.find(i => !grid.includes(i));
+  if (id !== undefined) { showHint(id); blink(id); }                  // chỉ chỗ đúng của một mảnh còn ở ngoài
+  else grid.forEach((p, i) => { if (p !== i) blink(p); });            // bàn đã đầy: nháy các mảnh đang sai chỗ
+};
+function askAgain() {
+  if (document.querySelector('.pop')) return;
+  const p = popup('Xếp lại từ đầu nhé?<br><button data-a="no">Không</button><button data-a="yes">Xếp lại</button>');
+  p.onclick = e => { const a = e.target.dataset.a; if (!a) return; p.remove(); if (a === 'yes') newGame(true); };
+}
+$('again').onclick = askAgain;
+$('sound').onclick = () => { muted = !muted; $('sound').textContent = muted ? '🔇' : '🔊'; if (muted && window.speechSynthesis) speechSynthesis.cancel(); };
+addEventListener('keydown', e => { if (playing && (e.key === 'r' || e.key === 'R')) askAgain(); });
+let resizeTimer = 0, size = '';
+new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { const now = stage.clientWidth + 'x' + stage.clientHeight; if (grid && now !== size) { size = now; layout(); } }, 150);
+}).observe(stage);
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+function start(data) {
+  let saved = data && data.saves ? data : null;
+  if (!saved) { try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} }
+  if (saved && saved.saves) {
+    state.saves = saved.saves; state.done = saved.done || {};
+    if ([4, 6].includes(saved.n)) state.n = saved.n;
+  }
+  size = stage.clientWidth + 'x' + stage.clientHeight;
+  showMenu();
+  window.claude?.hot?.snapshot(stored);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+
+/* lưu game vào máy để chơi không cần mạng */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.ready.then(() => { $('offline').textContent = '✅ Đã lưu vào máy, chơi được khi không có mạng'; });
+}
+</script>
+</body>
+</html>
