@@ -1,6 +1,6 @@
 {
-  "name": "Bé ghép hình",
-  "short_name": "Ghép hình",
+  "name": "Kids Puzzle",
+  "short_name": "Puzzle",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#cfeaff",

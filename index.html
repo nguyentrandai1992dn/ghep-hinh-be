@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Bé ghép hình</title>
+<title>Kids Puzzle</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ghép hình">
+<meta name="apple-mobile-web-app-title" content="Puzzle">
 <meta name="theme-color" content="#cfeaff">
-<meta name="claude:search" content="Trò ghép hình kiểu jigsaw tiếng Việt cho trẻ em trên iPad, 36 mảnh (6x6) hoặc 16 mảnh, tất cả bày sẵn quanh bàn. Không có hình nền: bé kéo mảnh vào ô mình đoán, thả tay là mảnh tự hít vào ô, sai thì kéo đổi lại. Mở ra là trang chọn 10 hình như bóng đá, đua xe, đội cún cứu hộ, bạn robot, khủng long hoặc ảnh trong máy; hình đã ghép xong có dấu tick xanh, hình đang ghép dở được giữ lại. Có nút xem hình mẫu trong 5 giây và nút gợi ý.">
+<meta name="claude:search" content="English jigsaw puzzle game for young children on iPad, 36 pieces (6x6) or 16. Drag a piece to any square and it snaps in; wrong pieces can be moved. Ten drawn pictures plus your own photo, spoken English, 5-second peek and hint buttons, green tick on finished puzzles.">
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; height:100%; overflow:hidden; background:#cfeaff; color:#23324d; font-family:ui-rounded,system-ui,sans-serif;
@@ -19,7 +19,7 @@
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   header { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; padding:3px; }
   header button, header label, #count { height:44px; min-width:48px; border:3px solid transparent; border-radius:14px; background:#fff; padding:0 10px;
-    display:flex; align-items:center; justify-content:center; font:800 22px inherit; font-family:inherit; color:inherit; touch-action:manipulation; cursor:pointer; }
+    display:flex; align-items:center; justify-content:center; font-family:inherit; font-weight:800; font-size:22px; color:inherit; touch-action:manipulation; cursor:pointer; }
   header .on { border-color:#2f7de1; background:#fff3b0; }
   .gap { width:8px; }
   #count { cursor:default; min-width:96px; font-size:20px; }
@@ -39,22 +39,22 @@
   .pop { position:fixed; inset:0; z-index:9; background:rgba(20,30,60,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
   .pop > div { background:#fff; border-radius:26px; padding:24px; text-align:center; font-size:26px; font-weight:800; max-width:460px; }
   .pop .big { font-size:90px; line-height:1.2; }
-  .pop button { margin:14px 8px 0; min-height:58px; border:0; border-radius:16px; background:#ffd166; font:800 22px inherit; font-family:inherit; color:inherit; padding:0 24px; }
+  .pop button { margin:14px 8px 0; min-height:58px; border:0; border-radius:16px; background:#ffd166; font-family:inherit; font-weight:800; font-size:22px; color:inherit; padding:0 24px; }
   #menu { position:fixed; inset:0; z-index:7; background:#cfeaff; overflow-y:auto; touch-action:pan-y;
     padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 14px); }
   #menu .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px; margin-bottom:14px; }
   #menu h1 { margin:0; font-size:34px; }
   .sizes { display:flex; gap:8px; }
-  .sizes button { height:52px; min-width:84px; border:3px solid transparent; border-radius:14px; background:#fff; font:800 22px inherit; font-family:inherit; color:inherit; touch-action:manipulation; cursor:pointer; }
+  .sizes button { height:52px; min-width:84px; border:3px solid transparent; border-radius:14px; background:#fff; font-family:inherit; font-weight:800; font-size:22px; color:inherit; touch-action:manipulation; cursor:pointer; }
   .sizes button.on { border-color:#2f7de1; background:#fff3b0; }
   #tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:18px; max-width:1100px; margin:0 auto; }
-  .tile { position:relative; display:block; border:0; border-radius:20px; background:#fff; padding:8px; text-align:center; font:800 19px inherit; font-family:inherit; color:inherit;
+  .tile { position:relative; display:block; border:0; border-radius:20px; background:#fff; padding:8px; text-align:center; font-family:inherit; font-weight:800; font-size:19px; color:inherit;
     box-shadow:0 5px 0 rgba(0,0,0,.12); touch-action:manipulation; cursor:pointer; }
   .tile:active { transform:scale(.96); }
   .tile.done { background:#e3f8e0; box-shadow:0 0 0 4px #2fb344, 0 5px 0 rgba(0,0,0,.12); }
   .tile canvas, .tile .cam { display:block; width:100%; aspect-ratio:1; border-radius:12px; }
   .tile .cam { display:flex; align-items:center; justify-content:center; font-size:72px; background:#eaf4ff; }
-  .tile span { display:block; padding-top:6px; }
+  .tile span { display:block; padding-top:6px; font-size:24px; }
   .tile i { position:absolute; font-style:normal; pointer-events:none; }
   .tick { top:-8px; right:-8px; width:48px; height:48px; border-radius:50%; background:#2fb344; color:#fff; font-size:30px; line-height:48px; border:4px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.25); }
   .prog { top:14px; left:14px; background:#ff9f1c; color:#fff; border-radius:12px; padding:2px 10px; font-size:17px; }
@@ -64,12 +64,12 @@
 <body>
 <div id="app">
   <header>
-    <button id="back" aria-label="Về trang chọn hình">🏠</button>
+    <button id="back" aria-label="Back to the pictures">🏠</button>
     <span class="gap"></span>
-    <button id="peek" aria-label="Xem hình mẫu 5 giây">👁️ Xem hình</button>
-    <button id="help" aria-label="Gợi ý">💡</button>
-    <button id="again" aria-label="Xếp lại">↻</button>
-    <button id="sound" aria-label="Âm thanh">🔊</button>
+    <button id="peek" aria-label="See the picture for 5 seconds">👁️ Peek</button>
+    <button id="help" aria-label="Hint">💡</button>
+    <button id="again" aria-label="Start again">↻</button>
+    <button id="sound" aria-label="Sound">🔊</button>
     <div id="count"></div>
   </header>
   <main id="stage">
@@ -80,7 +80,7 @@
 </div>
 <div id="menu">
   <div class="top">
-    <h1>🧩 Bé ghép hình</h1>
+    <h1>🧩 Puzzle Time</h1>
     <div class="sizes"><button data-n="4">4×4</button><button data-n="6">6×6</button></div>
   </div>
   <div id="tiles"></div>
@@ -103,11 +103,11 @@ let muted = false, photo = null, audio = null, hintTimer = 0, playing = false;
 /* ---------- âm thanh ---------- */
 function say(text) {
   if (muted || !window.speechSynthesis) return;
-  const voices = speechSynthesis.getVoices();
-  const vi = voices.find(v => v.lang.toLowerCase().startsWith('vi'));
-  if (voices.length && !vi) return;
+  // iPad có nhiều giọng "đùa" tiếng Anh, nên chỉ chọn giọng quen; không có thì để máy dùng giọng mặc định
+  const voices = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-') === 'en-US');
+  const voice = ['Samantha', 'Ava', 'Google US English', 'Aria', 'Zira'].map(n => voices.find(v => v.name.includes(n))).find(Boolean);
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'vi-VN'; u.pitch = 1.15; if (vi) u.voice = vi;
+  u.lang = 'en-US'; u.rate = .85; u.pitch = 1.1; if (voice) u.voice = voice;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 function tone(freq, start = 0, dur = .14) {
@@ -123,8 +123,8 @@ function tone(freq, start = 0, dur = .14) {
 }
 
 /* ---------- tranh vẽ sẵn ---------- */
-const PICS = [['soccer','Bóng đá'], ['pups','Đội cún cứu hộ'], ['robot','Bạn robot Bíp'], ['trucks','Công trường'], ['dino','Khủng long'],
-  ['ocean','Đại dương'], ['farm','Nông trại'], ['space','Vũ trụ'], ['jungle','Rừng xanh'], ['race','Đua xe']];
+const PICS = [['soccer','Soccer'], ['pups','Rescue Puppies'], ['robot','Beep the Robot'], ['trucks','Trucks'], ['dino','Dinosaurs'],
+  ['ocean','Ocean'], ['farm','Farm'], ['space','Space'], ['jungle','Jungle'], ['race','Race Cars']];
 function paint(name, c) {
   const sky = (a, b, h = 1000) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, 1000, h); };
   const dot = (x, y, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
@@ -477,9 +477,10 @@ function check() {
   const wrong = grid.filter((id, i) => id !== i).length;
   if (!wrong) { done = true; win(); return; }
   const t = document.createElement('div');
-  t.className = 'toast'; t.textContent = 'Còn ' + wrong + ' mảnh chưa đúng chỗ';
+  const msg = wrong === 1 ? '1 piece is in the wrong place' : wrong + ' pieces are in the wrong place';
+  t.className = 'toast'; t.textContent = msg;
   stage.appendChild(t); setTimeout(() => t.remove(), 3500);
-  say('Còn ' + wrong + ' mảnh chưa đúng chỗ. Bé đổi lại nhé.');
+  say(msg + '. Try again!');
 }
 
 /* ---------- xem hình mẫu 5 giây ---------- */
@@ -504,7 +505,7 @@ function showPreview() {
   let seconds = 5;
   left.textContent = seconds;
   previewTimer = setInterval(() => { if (--seconds > 0) left.textContent = seconds; else endPreview(); }, 1000);
-  say('Bé nhìn kỹ nhé');
+  say('Look carefully!');
 }
 $('peek').onclick = showPreview;
 
@@ -587,10 +588,10 @@ function renderMenu() {
     list.appendChild(b);
   };
   for (const [id, name] of PICS) tile(id, name);
-  if (photo) tile('photo', 'Ảnh của bé');
+  if (photo) tile('photo', 'My photo');
   const add = document.createElement('label');
   add.className = 'tile';
-  add.innerHTML = '<div class="cam">📷</div><span>' + (photo ? 'Đổi ảnh khác' : 'Ảnh trong máy') + '</span><input type="file" accept="image/*" hidden>';
+  add.innerHTML = '<div class="cam">📷</div><span>' + (photo ? 'New photo' : 'Use a photo') + '</span><input type="file" accept="image/*" hidden>';
   add.querySelector('input').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
     const img = new Image(), url = URL.createObjectURL(f);
@@ -603,7 +604,7 @@ function renderMenu() {
       for (const o of [state.saves, state.done]) for (const k of Object.keys(o)) if (k.startsWith('photo')) delete o[k];
       play('photo', true);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); say('Ảnh này không mở được'); };
+    img.onerror = () => { URL.revokeObjectURL(url); say("I can't open this photo"); };
     img.src = url;
   };
   list.appendChild(add);
@@ -631,7 +632,8 @@ function popup(html) {
 }
 function win() {
   [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .12, .3));
-  say('Hoan hô! Bé ghép xong cả bức tranh rồi!');
+  const name = (PICS.find(p => p[0] === state.pic) || [0, 'My photo'])[1];
+  say('Hooray! You did it! ' + name + '!');
   for (let i = 0; i < 40; i++) {
     const s = document.createElement('div');
     s.className = 'fall'; s.textContent = ['🎉','⭐','🎈','🌟'][i % 4]; s.style.left = Math.random() * 95 + 'vw';
@@ -642,7 +644,7 @@ function win() {
   const finished = grid;
   setTimeout(() => {
     if (finished !== grid || !playing) return;
-    const p = popup('<div class="big">🏆</div>Bé ghép xong rồi!<br><button data-a="see">Ngắm tranh</button><button data-a="home">🏠 Chọn hình khác</button>');
+    const p = popup('<div class="big">🏆</div>You did it!<br>' + name + '<br><button data-a="see">See picture</button><button data-a="home">🏠 New puzzle</button>');
     p.onclick = e => {
       const a = e.target.dataset.a; if (!a) return;
       p.remove();
@@ -659,7 +661,7 @@ $('help').onclick = () => {
 };
 function askAgain() {
   if (document.querySelector('.pop')) return;
-  const p = popup('Xếp lại từ đầu nhé?<br><button data-a="no">Không</button><button data-a="yes">Xếp lại</button>');
+  const p = popup('Start again?<br><button data-a="no">No</button><button data-a="yes">Yes</button>');
   p.onclick = e => { const a = e.target.dataset.a; if (!a) return; p.remove(); if (a === 'yes') newGame(true); };
 }
 $('again').onclick = askAgain;
@@ -688,7 +690,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 /* lưu game vào máy để chơi không cần mạng */
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then(() => { $('offline').textContent = '✅ Đã lưu vào máy, chơi được khi không có mạng'; });
+  navigator.serviceWorker.ready.then(() => { $('offline').textContent = '✅ Saved! You can play without internet.'; });
 }
 </script>
 </body>
